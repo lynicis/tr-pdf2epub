@@ -179,3 +179,32 @@ def test_qa_review_html_includes_only_flagged_pages(tmp_path: Path):
     assert "Page 1" not in review_html
     assert "ref:[^3]" in review_html
     assert "data:image/jpeg;base64," in review_html
+
+
+def test_qwen3_strips_hallucinated_meta_footnotes(
+    tmp_path: Path, synthetic_illustrated_page: Image.Image
+):
+    sample_output = (
+        "Sevgili kardeşim Felix,[^1] bugün mektubunu aldım.\n\n"
+        "[^1]: Felix Stone, yazarın ağabeyidir.\n\n"
+        "[^2]: Bu metin, orijinal kitap sayfasından doğrudan alınmıştır ve herhangi bir düzenleme yapılmamıştır."
+    )
+    backend = Qwen3VLBackend(
+        ocr_config=OCRConfig(max_retries=0),
+        preprocess_config=PreprocessConfig(),
+        gpu_profile=detect_gpu_profile(24.0),
+        layout_detector=_FakeDetector([]),
+        generate_fn=lambda imgs, prompts, sampling: [sample_output],
+    )
+    pp = PreprocessedPage(
+        page_index=1,
+        source_pdf_page=1,
+        spread_side=None,
+        display_image=synthetic_illustrated_page,
+        ocr_image=synthetic_illustrated_page,
+        deskew_angle=0.0,
+        is_blank=False,
+    )
+    res = backend.ocr_batch([pp], tmp_path / "figs")[0]
+    assert "Felix Stone, yazarın ağabeyidir." in res.markdown
+    assert "orijinal kitap sayfasından doğrudan alınmıştır" not in res.markdown

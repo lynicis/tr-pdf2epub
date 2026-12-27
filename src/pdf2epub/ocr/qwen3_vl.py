@@ -34,6 +34,28 @@ from pdf2epub.preprocess import PreprocessedPage
 GenerateFn = Callable[[list[Image.Image], list[str], dict[str, float]], list[str]]
 
 _FIGURE_MARKER_RE = re.compile(r"\[FIGURE_(\d+)\]")
+_FOOTNOTE_DEF_LINE_RE = re.compile(r"^\[\^([^\]]+)\]:\s*(.+)$")
+_META_FOOTNOTE_PATTERNS = (
+    "orijinal kitap sayfasından",
+    "orijinal kitap sayfasının tam metnini",
+    "tüm türkçe karakterleri",
+    "herhangi bir düzenleme yapılmamıştır",
+    "sayfa numarası ve üst bilgi gibi",
+    "eklenen içerik bulunmamaktadır",
+)
+
+
+def _strip_hallucinated_meta_footnotes(markdown: str) -> str:
+    """Drop orphan VLM self-commentary lines mistakenly formatted as [^N]: footnotes."""
+    kept: list[str] = []
+    for line in markdown.splitlines():
+        m = _FOOTNOTE_DEF_LINE_RE.match(line.strip())
+        if m:
+            body_low = m.group(2).lower()
+            if any(pat in body_low for pat in _META_FOOTNOTE_PATTERNS):
+                continue
+        kept.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
 
 
 def _replace_or_append_figures(
@@ -347,7 +369,9 @@ class Qwen3VLBackend:
                 cleaned = strip_markdown_fences(raw)
                 reason = detect_degeneration(cleaned, is_blank_image=page.is_blank)
 
-            final_md, unplaced_count = _replace_or_append_figures(cleaned, fig_refs)
+            final_md, unplaced_count = _replace_or_append_figures(
+                _strip_hallucinated_meta_footnotes(cleaned), fig_refs
+            )
             low_density = (not page.is_blank) and (len(final_md.strip()) < 60) and not fig_refs
 
             qa = PageQAFlags(

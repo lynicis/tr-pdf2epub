@@ -5,12 +5,13 @@ from __future__ import annotations
 QWEN3_TURKISH_OCR_PROMPT = """Bu kitap sayfasındaki metni eksiksiz ve birebir Latin harfli Türkçe olarak Markdown biçiminde yaz.
 
 Kurallar:
-- Tüm Türkçe karakterleri (ç, ğ, ı, İ, ö, ş, ü, â, î, û), noktalama işaretlerini, diyalog çizgilerini (—) ve eski/edebi yazım biçimlerini olduğu gibi koru. Özetleme, modernleştirme veya kelime ekleme/çıkarma yapma.
+- Yalnızca Latin alfabesi ve Türkçe karakterleri (ç, ğ, ı, İ, ö, ş, ü, â, î, û) kullan; Kiril, Yunanca veya başka alfabelerden benzer görünümlü harf karıştırma.
+- Tüm noktalama işaretlerini, kesme işaretlerini, italikleri (`*...*`), diyalog çizgilerini (—) ve eski/edebi yazım biçimlerini olduğu gibi koru. Özetleme, modernleştirme veya kelime ekleme/çıkarma yapma.
 - Bölüm ve alt başlıkları `#` veya `##` ile işaretle.
-- Paragrafları boş satırla ayır. Satır sonu tirelemelerini (örn. "kitap-\\nlar") birleştirme veya yalnızca açık bir satır bölünmesiyse doğal akışta yaz.
-- Sayfa üst bilgisi (running header), alt bilgisi ve tek başına duran sayfa numaralarını ÇIKTIYA DAHİL ETME.
-- Dipnotlar varsa metin içinde `[^1]` şeklinde işaretle ve sayfa sonunda `[^1]: dipnot metni` biçiminde yaz (birden çoksa `[^2]`, `[^3]`...).
-- Yalnızca sayfanın Markdown içeriğini döndür; açıklama, yorum veya ```markdown kod bloğu ekleme."""
+- Paragrafları boş satırla ayır. Satır sonu tirelemelerini (örn. "kitap-\\nlar") doğal akışta yaz.
+- Yalnızca tekrar eden sayfa üst bilgisi (running header), alt bilgisi ve tek başına duran sayfa numaralarını ÇIKTIYA DAHİL ETME. Mektup başlangıcı veya metin içindeki tarih, yer ve hitap satırlarını (örn. "2 Haziran 2012") KORU.
+- Dipnotu YALNIZCA sayfada gerçekten basılı bir dipnot varsa `[^1]` ve sayfa sonunda `[^1]: dipnot metni` biçiminde yaz. Sayfada dipnot yoksa kesinlikle `[^1]:` oluşturma.
+- Kendi açıklamanı, notunu, "bu metin orijinal sayfadan alındı" gibi yorumları veya ```markdown kod bloğu işaretlerini ASLA ekleme."""
 
 QWEN3_FIGURE_ADDENDUM = """
 
