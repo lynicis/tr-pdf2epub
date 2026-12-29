@@ -77,6 +77,9 @@ def build_epub_cmd(
     title: str | None = typer.Option(None, "--title", help="Override book title"),
     author: str | None = typer.Option(None, "--author", help="Override book author"),
     cover: Path | None = typer.Option(None, "--cover", help="Override cover image path"),
+    fetch_metadata: bool = typer.Option(
+        False, "--fetch-metadata", help="Look up book metadata and cover on Kobo, Amazon, and Goodreads"
+    ),
     no_strip_headers: bool = typer.Option(
         False, "--no-strip-headers", help="Keep running headers/footers/page numbers"
     ),
@@ -90,6 +93,7 @@ def build_epub_cmd(
             title=title,
             author=author,
             cover_path=str(cover) if cover else None,
+            fetch_metadata=fetch_metadata,
             strip_headers_footers=not no_strip_headers,
             link_footnotes=not no_footnotes,
         )
@@ -116,6 +120,9 @@ def convert(
     title: str | None = typer.Option(None, "--title", help="Override book title"),
     author: str | None = typer.Option(None, "--author", help="Override book author"),
     cover: Path | None = typer.Option(None, "--cover", help="Override cover image path"),
+    fetch_metadata: bool = typer.Option(
+        False, "--fetch-metadata", help="Look up book metadata and cover on Kobo, Amazon, and Goodreads"
+    ),
     no_strip_headers: bool = typer.Option(False, "--no-strip-headers", help="Keep running headers/footers"),
     no_footnotes: bool = typer.Option(False, "--no-footnotes", help="Disable EPUB 3 footnote linking"),
 ) -> None:
@@ -136,6 +143,7 @@ def convert(
             title=title,
             author=author,
             cover_path=str(cover) if cover else None,
+            fetch_metadata=fetch_metadata,
             strip_headers_footers=not no_strip_headers,
             link_footnotes=not no_footnotes,
         ),

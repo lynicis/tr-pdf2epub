@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 import mimetypes
 import os
 import zipfile
+from html import escape
 from io import BytesIO
 from pathlib import Path
 
@@ -13,8 +15,11 @@ from PIL import Image
 
 from pdf2epub.config import EpubConfig
 from pdf2epub.models import Chapter
+from pdf2epub.online_metadata import fetch_book_metadata
 from pdf2epub.structure import build_chapters, infer_book_metadata
 from pdf2epub.workspace import BookWorkspace
+
+logger = logging.getLogger(__name__)
 
 BOOK_CSS = """\
 @charset "UTF-8";
@@ -127,22 +132,9 @@ def _guess_media_type(filename: str) -> str:
     return guessed or "application/octet-stream"
 
 
-def _load_cover_bytes(
-    workspace: BookWorkspace, cover_filename: str | None, config: EpubConfig
-) -> tuple[bytes, str] | None:
-    if config.cover_path:
-        p = Path(config.cover_path)
-        if p.exists():
-            return p.read_bytes(), f"cover{p.suffix.lower() or '.jpg'}"
-
-    if cover_filename:
-        p = workspace.figures_dir / cover_filename
-        if p.exists():
-            return p.read_bytes(), f"cover{p.suffix.lower() or '.jpg'}"
-
-    if config.auto_detect_cover:
-        # Check if page 1 thumbnail/cover exists only when manifest had cover candidate
-        pass
+def _load_cover_bytes(path: Path | None) -> tuple[bytes, str] | None:
+    if path and path.is_file():
+        return path.read_bytes(), f"cover{path.suffix.lower() or '.jpg'}"
     return None
 
 
@@ -199,6 +191,22 @@ def build_epub(
 
     pages = workspace.load_all_pages()
     metadata = infer_book_metadata(manifest, pages, cfg, pdf_meta=pdf_meta)
+    manual_cover = Path(cfg.cover_path) if cfg.cover_path else None
+    if manual_cover and not manual_cover.is_file():
+        manual_cover = None
+    online = None
+    online_cover = None
+    if cfg.fetch_metadata:
+        match = fetch_book_metadata(metadata, pages, fetch_cover=manual_cover is None)
+        if match:
+            online, online_cover = match
+            if not (cfg.title or "").strip():
+                metadata.title = online.title
+            if online.author and not (cfg.author or "").strip():
+                metadata.author = online.author
+        else:
+            logger.warning("No unambiguous online edition found for %s; using local metadata.", metadata.title)
+
     chapters, unmatched_footnotes = build_chapters(pages, cfg)
 
     if not chapters:
@@ -207,7 +215,7 @@ def build_epub(
                 index=1,
                 title=metadata.title,
                 slug="icerik",
-                html_body=f"<h1>{metadata.title}</h1><p></p>",
+                html_body=f"<h1>{escape(metadata.title)}</h1><p></p>",
             )
         ]
 
@@ -216,6 +224,12 @@ def build_epub(
     book.set_title(metadata.title)
     book.set_language(metadata.language)
     book.add_author(metadata.author)
+    if online:
+        for name, value in (("publisher", online.publisher), ("date", online.publication_date)):
+            if value:
+                book.add_metadata("DC", name, value)
+        if online.isbn and (isbn_urn := f"urn:isbn:{online.isbn}") != metadata.identifier:
+            book.add_metadata("DC", "identifier", isbn_urn)
 
     # CSS item (no hardcoded text/bg colors so e-reader dark mode works cleanly)
     css_item = epub.EpubItem(
@@ -227,13 +241,15 @@ def build_epub(
     book.add_item(css_item)
 
     # Cover image
-    has_cover = False
-    cover_info = _load_cover_bytes(workspace, metadata.cover_filename, cfg)
+    cover_info = _load_cover_bytes(manual_cover)
+    if cover_info is None and online_cover is None and metadata.cover_filename:
+        cover_info = _load_cover_bytes(workspace.figures_dir / metadata.cover_filename)
+    has_cover = cover_info is not None or online_cover is not None
     if cover_info is not None:
         cover_bytes, cover_name = cover_info
-        cover_bytes = _optimize_image_bytes(cover_bytes, max_px=1600)
-        book.set_cover(f"images/{cover_name}", cover_bytes, create_page=True)
-        has_cover = True
+        book.set_cover(f"images/{cover_name}", _optimize_image_bytes(cover_bytes), create_page=True)
+    elif online_cover is not None:
+        book.set_cover("images/cover.jpg", online_cover, create_page=True)
 
     # Embedded figures referenced across chapters
     added_images: set[str] = set()

@@ -39,12 +39,14 @@ pip install -e ".[gpu]"
 # Stage 1: OCR (resumable)
 pdf2epub ocr /path/to/book_or_folder --work-dir ./work --backend qwen3-vl
 
-# Stage 2: Fast CPU EPUB build
-pdf2epub build-epub ./work --output-dir ./epubs
+# Stage 2: Fast CPU EPUB build with optional online metadata and cover
+pdf2epub build-epub ./work --output-dir ./epubs --fetch-metadata
 
-# Combined end-to-end
+# Combined end-to-end (also accepts --fetch-metadata)
 pdf2epub convert /path/to/book.pdf --work-dir ./work --output-dir ./epubs
 
 # A/B compare Qwen3-VL vs Chandra OCR 2 on sample pages
 pdf2epub compare /path/to/book.pdf --output-dir ./compare --pages 1-15
 ```
+
+`--fetch-metadata` sends the book's ISBN or title and author to Kobo, Amazon, and Goodreads during EPUB assembly. It never uploads the PDF. The build embeds metadata and cover art from a matching listing; `--title`, `--author`, and `--cover` still take precedence. If sites block the request or the edition is ambiguous, the build keeps the local metadata and cover.

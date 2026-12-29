@@ -106,6 +106,7 @@ class EpubConfig(BaseModel):
     author: str | None = None
     language: str = "tr"
     cover_path: str | None = None
+    fetch_metadata: bool = False
     auto_detect_cover: bool = True
     strip_headers_footers: bool = True
     link_footnotes: bool = True
